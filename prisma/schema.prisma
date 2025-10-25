@@ -1,0 +1,165 @@
+// This is your Prisma schema file.
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Instructor {
+  instructorId       String    @id @map("instructorid")
+  instructorName     String    @map("instructorname")
+  experienceYears    Int       @map("experienceyears")
+  specialization     String
+  averageRating      Decimal   @map("averagerating")
+  
+  // Relations
+  plants             Plant[]
+  employees          Employee[]
+  trainingSessions   TrainingSession[]
+
+  @@map("instructors")
+}
+
+model Plant {
+  plantId          String    @id @map("plantid")
+  plantName        String    @map("plantname")
+  region           String
+  totalEmployees   Int       @map("totalemployees")
+  instructorId     String    @map("instructorid")
+  
+  // Relations
+  instructor       Instructor @relation(fields: [instructorId], references: [instructorId])
+  employees        Employee[]
+  trainingSessions TrainingSession[]
+  trainingResults  TrainingResult[]
+
+  @@map("plants")
+}
+
+model Training {
+  trainingId      String    @id @map("trainingid")
+  trainingName    String    @unique @map("trainingname")
+  difficultyLevel Int       @map("difficultylevel")
+  description     String?
+
+  // Relations
+  trainingSessions TrainingSession[]
+  trainingResults  TrainingResult[]
+  feedbacks        Feedback[]
+  
+  @@map("trainings")
+}
+
+model Employee {
+  employeeId         String    @id @map("employeeid")
+  plantId            String    @map("plantid")
+  department         String
+  shift              String
+  hireDate           DateTime  @db.Date @map("hiredate")
+  trainingSupervisor String    @map("trainingsupervisor")
+  
+  // Relations
+  plant                      Plant     @relation(fields: [plantId], references: [plantId])
+  supervisor                 Instructor @relation(fields: [trainingSupervisor], references: [instructorId])
+  attendanceRecords          Attendance[]
+  trainingResultAggregated   EmployeeTrainingResult?
+  trainingResultsNormalized  TrainingResult[]
+  feedbacks                  Feedback[]
+
+  @@map("employees")
+}
+
+model TrainingSession {
+  sessionId   String    @id @map("sessionid")
+  plantId     String    @map("plantid")
+  trainingName String   @map("trainingname")
+  instructorId String   @map("instructorid")
+  startDate   DateTime  @db.Date @map("startdate")
+  endDate     DateTime  @db.Date @map("enddate")
+  sessionRating Decimal @map("sessionrating")
+
+  // Relations
+  plant             Plant      @relation(fields: [plantId], references: [plantId])
+  training          Training   @relation(fields: [trainingName], references: [trainingName])
+  instructor        Instructor @relation(fields: [instructorId], references: [instructorId])
+  attendanceRecords Attendance[]
+  trainingResults   TrainingResult[]
+  feedbacks         Feedback[]
+  
+  @@map("trainingsessions")
+}
+
+model Attendance {
+  employeeId String @map("employeeid")
+  sessionId  String @map("sessionid")
+  trainingName   String   @map("trainingname")
+  preAttendance  String   @map("pre_attendance")
+  postAttendance String   @map("post_attendance")
+  plantId        String   @map("plantid")
+
+  // Relations
+  employee  Employee @relation(fields: [employeeId], references: [employeeId])
+  session   TrainingSession @relation(fields: [sessionId], references: [sessionId])
+
+  @@id([employeeId, sessionId])
+  @@map("attendance")
+}
+
+model EmployeeTrainingResult {
+  employeeId       String    @id @map("employeeid")
+  plantId          String    @map("plantid")
+  status           String
+  preClockwise     Decimal   @map("pre_clockwise")
+  postClockwise    Decimal   @map("post_clockwise")
+  preDefect        Decimal   @map("pre_defect")
+  postDefect       Decimal   @map("post_defect")
+  preMeasurement   Decimal   @map("pre_measurement")
+  postMeasurement  Decimal   @map("post_measurement")
+  shift            String
+  trainingSupervisor String  @map("trainingsupervisor")
+
+  // Relation (one-to-one)
+  employee Employee @relation(fields: [employeeId], references: [employeeId])
+
+  @@map("employee_training_results")
+}
+
+model TrainingResult {
+  resultId    String   @id @map("resultid")
+  employeeId  String   @map("employeeid")
+  plantId     String   @map("plantid")
+  trainingName String  @map("trainingname")
+  preScore    Decimal  @map("prescore")
+  postScore   Decimal  @map("postscore")
+  improvement Decimal
+  sessionId   String   @map("sessionid")
+
+  // Relations
+  employee Employee        @relation(fields: [employeeId], references: [employeeId])
+  plant    Plant           @relation(fields: [plantId], references: [plantId])
+  training Training        @relation(fields: [trainingName], references: [trainingName])
+  session  TrainingSession @relation(fields: [sessionId], references: [sessionId])
+
+  @@map("trainingresults_normalized")
+}
+
+model Feedback {
+  feedbackId   String  @id @map("feedbackid")
+  employeeId   String  @map("employeeid")
+  sessionId    String  @map("sessionid")
+  trainingName String  @map("trainingname")
+  rating       Int
+  comments     String?
+
+  // Relations
+  employee Employee        @relation(fields: [employeeId], references: [employeeId])
+  session  TrainingSession @relation(fields: [sessionId], references: [sessionId])
+  training Training        @relation(fields: [trainingName], references: [trainingName])
+
+  @@map("feedback")
+}
